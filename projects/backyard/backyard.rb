@@ -97,12 +97,15 @@ module Backyard
   PATIO_OUTLINE = patio_outline.freeze
 
   # The tree in the patio cutout. Canopy radius MEASURED as 8-10' (so 16-20'
-  # across; 18' used). Canopy bottom ~8', clear of the fence (estimated on
+  # across; 13' used). Canopy bottom ~8', clear of the fence (estimated on
   # site). Trunk position, trunk size and canopy depth are ASSUMED.
   TREE = {
     at: [PATIO_DEPTH - 1.ft - 6.inch, PATIO_WEST + 9.inch],
     trunk: 8.inch, canopy: 13.ft, canopy_bottom: 8.ft, canopy_depth: 6.ft,
   }.freeze
+  # Realistic stand-in for the Render scenes (see assets/README.md). Scaled
+  # evenly to the overall height above, keeping the model's own shape.
+  TREE_MODEL = { file: "magnolia-trees.skp", object: "Group#117" }.freeze
 
   # Eye-level Render scenes; designs built on the site can pass these on.
   EYE = 64.inch
@@ -295,6 +298,12 @@ module Backyard
       add Part.new(name: "Tree canopy", shape: :cylinder, size: [TREE[:canopy], TREE[:canopy], TREE[:canopy_depth]],
                    material: :foliage, tag: Tags::TREES, existing: true),
           at: [x, y, TREE[:canopy_bottom]]
+      return unless Parts.model_available?(TREE_MODEL[:file])
+
+      add Parts.model(name: "Tree", file: TREE_MODEL[:file], object: TREE_MODEL[:object],
+                      size: [TREE[:canopy], TREE[:canopy], TREE[:canopy_bottom] + TREE[:canopy_depth]],
+                      fit: :height, tag: Tags::TREES_RENDER, existing: true),
+          at: [x, y, 0]
     end
   end
 end

@@ -5,6 +5,10 @@ module Kvetchup
   #   :cylinder size [diameter, diameter, height], base center at the origin
   #   :prism    a 2D profile ([[x, y], ...] in the xy plane) extruded up by
   #             height; size is its bounding box
+  #   :model    an object from a third-party SketchUp file in assets/models,
+  #             scaled to fill size [x, y, z]; origin at its base center
+  #             like :cylinder. source: { file:, object: }. Its own materials
+  #             are kept.
   #   :sheet    a single upright face in the xz plane, size [x, 0, z]; for
   #             thin see-through things like lattice, where a box's front and
   #             back faces would stack two textures
@@ -12,10 +16,10 @@ module Kvetchup
   # existing: true marks things already on site (house, old fence). They are
   # drawn for context but left out of cut lists and purchases.
   class Part
-    attr_reader :name, :shape, :size, :material, :tag, :stock, :cut_length, :role, :profile
+    attr_reader :name, :shape, :size, :material, :tag, :stock, :cut_length, :role, :profile, :source
 
     def initialize(name:, size:, material:, tag:, shape: :box, stock: nil, cut_length: nil, role: nil,
-                   profile: nil, existing: false)
+                   profile: nil, existing: false, source: nil)
       @name = name
       @shape = shape
       @size = size.map(&:to_f)
@@ -26,9 +30,11 @@ module Kvetchup
       @role = role
       @profile = profile&.map { |x, y| [x.to_f, y.to_f] }
       @existing = existing
+      @source = source
       dims = shape == :sheet ? [@size[0], @size[2]] : @size
       raise ArgumentError, "#{name}: every dimension must be positive (got #{@size.inspect})" unless dims.all?(&:positive?)
       raise ArgumentError, "#{name}: a sheet has no thickness (size [x, 0, z])" if shape == :sheet && !@size[1].zero?
+      raise ArgumentError, "#{name}: a model needs source: { file:, object: }" if shape == :model && !(source && source[:file] && source[:object])
       raise ArgumentError, "#{name}: a prism needs a profile of 3+ points" if shape == :prism && (@profile.nil? || @profile.size < 3)
 
       Materials[material] # fail early on a typo
@@ -49,7 +55,7 @@ module Kvetchup
     def corners
       x, y, z = size
       case shape
-      when :cylinder then [-x / 2, x / 2].product([-y / 2, y / 2], [0.0, z]).map { |c| Vec3.new(*c) }
+      when :cylinder, :model then [-x / 2, x / 2].product([-y / 2, y / 2], [0.0, z]).map { |c| Vec3.new(*c) }
       when :prism then profile.product([0.0, z]).map { |(px, py), pz| Vec3.new(px, py, pz) }
       else [0.0, x].product([0.0, y], [0.0, z]).map { |c| Vec3.new(*c) }
       end
@@ -61,6 +67,7 @@ module Kvetchup
       case shape
       when :cylinder then Math::PI * (x / 2)**2 * z
       when :prism then profile_area * z
+      when :model then 0.0
       else x * y * z
       end
     end
@@ -68,7 +75,7 @@ module Kvetchup
     # Parts with equal keys share one SketchUp component definition.
     def definition_key
       [:part, name, shape, size.map { |v| v.round(4) }, profile&.flatten&.map { |v| v.round(4) },
-       material, tag, stock&.name, existing?]
+       material, tag, stock&.name, existing?, source&.values_at(:file, :object, :fit)]
     end
 
     private

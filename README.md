@@ -100,6 +100,12 @@ the window is.
   based material. The images are generated into `build/textures/` on first use
   and again whenever the generator's code changes.
 - Style settings live in `STYLE_OPTIONS` in `lib/sketchup/scenes.rb`.
+- **Realistic stand-ins.** A third-party model (say a tree from 3D Warehouse)
+  can replace a simple shape in the Render scenes only: put the file in
+  `assets/models/` (git-ignored; see `assets/README.md`), add it with
+  `Parts.model`, and tag it with a render tag from `Tags::RENDER_SWAPS`.
+  Working scenes keep the simple shape; if the file is missing, Render scenes
+  fall back to it too.
 
 ## Rules are a check, not approval
 

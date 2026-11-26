@@ -7,3 +7,6 @@ build/
 
 # Private settings (site location etc.); see .env.example
 .env
+
+# Third-party models (e.g. 3D Warehouse): local only, see assets/README.md
+assets/models/

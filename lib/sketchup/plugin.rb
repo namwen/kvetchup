@@ -169,6 +169,8 @@ module Kvetchup
           { "ok" => true, "sketchup" => Sketchup.version, "ruby" => RUBY_VERSION, "root" => ROOT }
         when "info"
           info
+        when "inspect"
+          inspect_file(request.fetch("path"), request["object"])
         when "build"
           build(request.fetch("design"), images: request.fetch("images", true), interactive: false) ||
             { "ok" => false, "error" => "Build cancelled" }
@@ -190,6 +192,59 @@ module Kvetchup
           "selected_style" => model.styles.selected_style&.name,
           "pages" => model.pages.map { |page| { "name" => page.name, "style" => page.style&.name } },
         }
+      end
+
+      # What's inside a .skp: its top-level objects with their size (inches)
+      # and face counts. Loads it into the open model, then removes it again.
+      # With object, lists what's inside that object instead.
+      def inspect_file(path, object = nil)
+        model = Sketchup.active_model
+        defn = model.definitions.load(path)
+        if object
+          inner = defn.entities.find { |e| e.respond_to?(:definition) && e.definition.name == object }
+          raise ArgumentError, "no object named #{object.inspect}" unless inner
+
+          parts = inner.definition.entities.map do |e|
+            b = e.bounds
+            { "type" => e.typename, "name" => (e.respond_to?(:definition) ? e.definition.name : ""),
+              "size" => [b.width, b.height, b.depth].map { |v| v.to_f.round(1) },
+              "min" => b.min.to_a.map { |v| v.to_f.round(1) } }
+          end
+          summary = parts.group_by { |p| [p["type"], p["name"]] }.map { |(t, n), list| { "type" => t, "name" => n, "count" => list.size,
+            "largest" => list.max_by { |p| p["size"].max }["size"], "min_z" => list.map { |p| p["min"][2] }.min } }
+          model.definitions.remove(defn)
+          model.definitions.purge_unused
+          return { "ok" => true, "object" => object, "contents" => summary }
+        end
+        thumbs = File.join(ROOT, "build", "inspect", File.basename(path, ".skp").gsub(/[^A-Za-z0-9]+/, "-"))
+        FileUtils.mkdir_p(thumbs)
+        items = defn.entities.select { |e| e.respond_to?(:definition) }.each_with_index.map do |inst, i|
+          b = inst.bounds
+          thumb = File.join(thumbs, format("%02d-%s.png", i + 1, inst.definition.name.gsub(/[^A-Za-z0-9]+/, "-")))
+          inst.definition.refresh_thumbnail
+          inst.definition.save_thumbnail(thumb)
+          { "name" => inst.definition.name, "instance" => inst.name, "thumbnail" => thumb,
+            "size" => [b.width, b.height, b.depth].map { |v| v.to_f.round(1) },
+            "min" => b.min.to_a.map { |v| v.to_f.round(1) },
+            "faces" => count_faces(inst.definition) }
+        end
+        result = { "ok" => true, "file" => defn.name, "faces" => count_faces(defn), "objects" => items,
+                   "loose_faces" => defn.entities.grep(Sketchup::Face).size }
+        model.definitions.remove(defn)
+        model.definitions.purge_unused
+        model.materials.purge_unused
+        result
+      end
+
+      def count_faces(defn, seen = {})
+        return seen[defn] if seen.key?(defn)
+
+        seen[defn] = defn.entities.inject(0) do |sum, e|
+          if e.is_a?(Sketchup::Face) then sum + 1
+          elsif e.respond_to?(:definition) then sum + count_faces(e.definition, seen)
+          else sum
+          end
+        end
       end
 
       def safely(interactive: true)

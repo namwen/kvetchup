@@ -16,9 +16,11 @@ module Kvetchup
         model.start_operation("Kvetchup: build #{design.name}", true)
         clear(model)
         @definitions = {}
+        @model_files = {}
         root = design.root
         top = root.is_a?(Composition) ? root.placements : [Placement.new(root, Transform::IDENTITY)]
         top.each { |placement| place(model, model.entities, placement) }
+        drop_model_files(model)
         model.set_attribute("kvetchup", "design", design.relative_path)
         model.set_attribute("kvetchup", "built_at", Time.now.to_s)
         set_north(model, design.north)
@@ -85,7 +87,7 @@ module Kvetchup
         item = placement.item
         instance = entities.add_instance(definition(model, item), Geom::Transformation.new(placement.transform.to_a))
         if item.is_a?(Part)
-          instance.material = material(model, item.material)
+          instance.material = material(model, item.material) unless item.shape == :model
           instance.layer = tag(model, item.tag)
         end
         instance
@@ -94,7 +96,9 @@ module Kvetchup
       def definition(model, item)
         @definitions[item.definition_key] ||= begin
           defn = model.definitions.add(item.label)
-          if item.is_a?(Part)
+          if item.is_a?(Part) && item.shape == :model
+            add_model(model, defn.entities, item)
+          elsif item.is_a?(Part)
             draw(defn.entities, item)
             orient_grain(model, defn.entities, item) if Materials[item.material][:grain]
             if item.lumber?
@@ -123,6 +127,31 @@ module Kvetchup
           end
         face.reverse! if face.normal.z.negative?
         face.pushpull(z)
+      end
+
+      # Third-party models: load the file once per build, find the named
+      # object in it, and place it scaled so its bounds fill the part's size,
+      # base centered on the origin.
+      def add_model(model, entities, part)
+        file, object = part.source.values_at(:file, :object)
+        loaded = @model_files[file] ||= model.definitions.load(Parts.model_path(file))
+        source = loaded.entities.find { |e| e.respond_to?(:definition) && e.definition.name == object }
+        raise ArgumentError, "#{file} has no object named #{object.inspect} (see bin/kv sketchup inspect)" unless source
+
+        b = source.bounds
+        sx, sy, sz = part.size.zip([b.width, b.height, b.depth]).map { |want, have| want / have.to_f }
+        sx = sy = sz if part.source[:fit] == :height
+        fit = Geom::Transformation.translation([-b.center.x * sx, -b.center.y * sy, -b.min.z * sz]) *
+              Geom::Transformation.scaling(sx, sy, sz)
+        entities.add_instance(source.definition, fit * source.transformation)
+      end
+
+      # The loaded files held every object in them; keep only what's placed,
+      # so the saved model stays small.
+      def drop_model_files(model)
+        @model_files.each_value { |defn| model.definitions.remove(defn) }
+        model.definitions.purge_unused
+        model.materials.purge_unused
       end
 
       # Paint each long face with the part's material, its texture turned so

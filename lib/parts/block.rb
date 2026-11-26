@@ -11,6 +11,27 @@ module Kvetchup
                existing: existing, role: role)
     end
 
+    # An object from a third-party model file (see assets/README.md), base
+    # centered on the origin. fit: :stretch scales each axis to fill size
+    # [x, y, z] exactly; :height scales evenly to size's height, keeping the
+    # model's proportions (size's x and y are then only a guide). material
+    # only colors it in reports; SketchUp keeps the model's own materials.
+    def self.model(name:, file:, object:, size:, tag:, fit: :stretch, material: :foliage, existing: false, role: nil)
+      raise ArgumentError, "fit must be :stretch or :height" unless %i[stretch height].include?(fit)
+
+      Part.new(name: name, shape: :model, size: size, material: material, tag: tag, existing: existing, role: role,
+               source: { file: file, object: object, fit: fit })
+    end
+
+    # Where model files live, and whether one is there.
+    def self.model_path(file)
+      File.join(ROOT, "assets", "models", file)
+    end
+
+    def self.model_available?(file)
+      File.exist?(model_path(file))
+    end
+
     # A flat outline extruded upward: slabs, patios, building footprints.
     # points: [[x, y], ...] in local coordinates, in order around the outline.
     def self.prism(name:, points:, height:, material:, tag:, existing: false, role: nil)

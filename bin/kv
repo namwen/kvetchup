@@ -18,6 +18,9 @@ module Kvetchup
                  [--no-images]
         sketchup ping             Check that SketchUp and the plugin are listening
         sketchup info             Show the open model's display settings and styles
+        sketchup inspect FILE [OBJECT]
+                                  List the objects inside a .skp (name, size, faces,
+                                  thumbnails), or what's inside one of them
         install-plugin [YEAR]     Install the loader into SketchUp's Plugins folder
                                   (default: newest SketchUp in /Applications)
         test                      Run the test suite
@@ -73,6 +76,8 @@ module Kvetchup
         request, timeout =
           if %w[ping info].include?(target)
             [{ action: target }, 10]
+          elsif target == "inspect"
+            [{ action: "inspect", path: File.expand_path(args.fetch(1) { usage! }), object: args[2] }, 120]
           else
             [{ action: "build", design: Kvetchup.resolve_design_path(target), images: images }, 300]
           end

@@ -12,5 +12,9 @@ module Kvetchup
     GROUND = "Ground".freeze
     PATIO = "Patio".freeze
     TREES = "Trees".freeze
+    # Realistic stand-ins shown only in Render scenes; in those scenes they
+    # replace the simple tag they're keyed by (see Scenes).
+    TREES_RENDER = "Trees (render)".freeze
+    RENDER_SWAPS = { TREES => TREES_RENDER }.freeze
   end
 end

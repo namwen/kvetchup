@@ -42,6 +42,10 @@ SketchUp 2027). See README.md for the user-facing workflow.
   textures. Lumber materials set `grain: true`; the renderer turns the
   texture so the grain follows each piece's longest dimension.
   `bin/kv sketchup info` dumps the open model's rendering options.
+- Third-party models live in git-ignored `assets/models/` (never commit
+  them). `Parts.model` places one; Site code must skip it when the file is
+  missing (`Parts.model_available?`). `bin/kv sketchup inspect FILE [OBJECT]`
+  lists what a .skp contains, with thumbnails.
 - `build/` is generated. Never edit it, and don't tell the user to hand-edit a
   generated .skp.
 

@@ -69,7 +69,7 @@ module Kvetchup
           next if spec[:sun] && design.north.nil? && !spec[:style]
 
           model.styles.selected_style = styles.fetch(spec[:style] || WORKING_STYLE)
-          hidden = spec[:hide] || []
+          hidden = (spec[:hide] || []) + swapped_out(model, spec[:style] || WORKING_STYLE)
           model.layers.each { |layer| layer.visible = !hidden.include?(layer.name) }
           sun = spec[:sun] && design.north
           if sun
@@ -101,6 +101,14 @@ module Kvetchup
       end
 
       private
+
+      # Working scenes hide the realistic stand-ins; Render scenes hide the
+      # simple version instead, but only when a stand-in was actually built.
+      def swapped_out(model, style)
+        return Tags::RENDER_SWAPS.values if style == WORKING_STYLE
+
+        Tags::RENDER_SWAPS.select { |_simple, render| model.layers[render] }.keys
+      end
 
       # Find or make one of our styles and (re)apply its settings, so editing
       # STYLE_OPTIONS takes effect on the next build.
