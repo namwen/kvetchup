@@ -1,0 +1,149 @@
+#!/usr/bin/env ruby
+# Kvetchup command line. Run `bin/kv` for usage.
+
+require_relative "../lib/kvetchup"
+require "json"
+require "fileutils"
+
+module Kvetchup
+  module CLI
+    USAGE = <<~TEXT.freeze
+      Usage: bin/kv COMMAND [ARGS]
+
+        list                      Projects and their designs
+        report DESIGN             Checks and cut list (exits 1 if a check fails)
+        check DESIGN              Checks only
+        cutlist DESIGN            Cut list only
+        sketchup DESIGN           Build DESIGN in the running SketchUp and export scene images
+                 [--no-images]
+        sketchup ping             Check that SketchUp and the plugin are listening
+        install-plugin [YEAR]     Install the loader into SketchUp's Plugins folder
+                                  (default: newest SketchUp in /Applications)
+        test                      Run the test suite
+
+      DESIGN is project/design (e.g. deck/with_benches) or a path to a design file.
+    TEXT
+
+    REQUESTS_DIR = File.join(ROOT, "build", "requests")
+
+    class << self
+      def run(argv)
+        command = argv.shift
+        case command
+        when "list" then list
+        when "report", "check", "cutlist" then report(command, argv)
+        when "sketchup" then sketchup(argv)
+        when "install-plugin" then install_plugin(argv)
+        when "test" then test(argv)
+        else
+          puts USAGE
+          exit(command.nil? || %w[-h --help help].include?(command) ? 0 : 1)
+        end
+      rescue ArgumentError, KeyError, LoadError => e
+        abort "kv: #{e.message}"
+      end
+
+      private
+
+      def list
+        Dir.glob(File.join(ROOT, "projects", "*")).select { |d| File.directory?(d) }.sort.each do |dir|
+          puts File.basename(dir)
+          designs = Dir.glob(File.join(dir, "designs", "*.rb")).sort
+          puts "  (no designs yet)" if designs.empty?
+          designs.each do |path|
+            design = Kvetchup.load_design(path)
+            puts "  #{design.id.ljust(30)} #{design.name}"
+          end
+        end
+      end
+
+      def report(command, args)
+        design = Kvetchup.load_design(args.first || usage!)
+        results = design.root.check_results
+        puts Reports::Checks.to_text(results) unless command == "cutlist"
+        puts if command == "report"
+        puts Reports::CutList.new(design.root).to_text unless command == "check"
+        exit 1 if command != "cutlist" && Reports::Checks.failed?(results)
+      end
+
+      def sketchup(args)
+        images = !args.delete("--no-images")
+        target = args.first || usage!
+        request, timeout =
+          if target == "ping"
+            [{ action: "ping" }, 10]
+          else
+            [{ action: "build", design: Kvetchup.resolve_design_path(target), images: images }, 300]
+          end
+        response = send_request(request, timeout)
+        if response["ok"] && response["design"]
+          puts "Built #{response['design']}"
+          puts "  model:   #{relative(response['skp'])}"
+          response["images"].each { |p| puts "  image:   #{relative(p)}" }
+          response["reports"].each { |p| puts "  report:  #{relative(p)}" }
+          icons = Reports::Checks::ICONS
+          response["checks"].each { |c| puts "  #{icons[c['status'].to_sym]} #{c['name']}: #{c['message']}" }
+        elsif response["ok"]
+          puts JSON.pretty_generate(response)
+        else
+          warn "SketchUp reported an error: #{response['error']}"
+          (response["backtrace"] || []).each { |line| warn "  #{line}" }
+          exit 1
+        end
+      end
+
+      def send_request(request, timeout)
+        FileUtils.mkdir_p(REQUESTS_DIR)
+        id = "#{Time.now.strftime('%Y%m%d-%H%M%S')}-#{Process.pid}"
+        request_path = File.join(REQUESTS_DIR, "#{id}.request.json")
+        response_path = File.join(REQUESTS_DIR, "#{id}.response.json")
+        tmp = File.join(REQUESTS_DIR, "#{id}.tmp")
+        File.write(tmp, JSON.generate(request))
+        File.rename(tmp, request_path)
+
+        deadline = Time.now + timeout
+        until File.exist?(response_path)
+          if Time.now > deadline
+            File.delete(request_path) if File.exist?(request_path)
+            abort "kv: no answer from SketchUp after #{timeout}s. Is SketchUp open with the Kvetchup plugin " \
+                  "installed (bin/kv install-plugin, then restart SketchUp)?"
+          end
+          sleep 0.25
+        end
+        response = JSON.parse(File.read(response_path))
+        File.delete(response_path)
+        response
+      end
+
+      def install_plugin(args)
+        year = args.first || Dir.glob("/Applications/SketchUp 20*").map { |d| d[/\d{4}\z/] }.compact.max
+        abort "kv: no SketchUp found in /Applications; pass the year, e.g. bin/kv install-plugin 2027" unless year
+
+        dir = File.expand_path("~/Library/Application Support/SketchUp #{year}/SketchUp/Plugins")
+        FileUtils.mkdir_p(dir)
+        dest = File.join(dir, "kvetchup_loader.rb")
+        source = File.read(File.join(ROOT, "lib", "sketchup", "loader.rb"), encoding: "UTF-8")
+        File.write(dest, source.gsub("__KVETCHUP_ROOT__", ROOT))
+        puts "Installed #{dest}"
+        puts "Restart SketchUp #{year}, then look for Extensions › Kvetchup."
+      end
+
+      def test(args)
+        ARGV.replace(args)
+        $LOAD_PATH.unshift(File.join(ROOT, "test"))
+        require "minitest/autorun"
+        Dir.glob(File.join(ROOT, "test", "**", "*_test.rb")).sort.each { |f| require f }
+      end
+
+      def relative(path)
+        Kvetchup.relative(path.to_s)
+      end
+
+      def usage!
+        abort USAGE
+      end
+    end
+  end
+end
+
+Kvetchup::CLI.run(ARGV.dup)
