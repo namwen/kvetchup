@@ -5,6 +5,9 @@ module Kvetchup
   #   :cylinder size [diameter, diameter, height], base center at the origin
   #   :prism    a 2D profile ([[x, y], ...] in the xy plane) extruded up by
   #             height; size is its bounding box
+  #   :sheet    a single upright face in the xz plane, size [x, 0, z]; for
+  #             thin see-through things like lattice, where a box's front and
+  #             back faces would stack two textures
   #
   # existing: true marks things already on site (house, old fence). They are
   # drawn for context but left out of cut lists and purchases.
@@ -23,7 +26,9 @@ module Kvetchup
       @role = role
       @profile = profile&.map { |x, y| [x.to_f, y.to_f] }
       @existing = existing
-      raise ArgumentError, "#{name}: every dimension must be positive (got #{@size.inspect})" unless @size.all?(&:positive?)
+      dims = shape == :sheet ? [@size[0], @size[2]] : @size
+      raise ArgumentError, "#{name}: every dimension must be positive (got #{@size.inspect})" unless dims.all?(&:positive?)
+      raise ArgumentError, "#{name}: a sheet has no thickness (size [x, 0, z])" if shape == :sheet && !@size[1].zero?
       raise ArgumentError, "#{name}: a prism needs a profile of 3+ points" if shape == :prism && (@profile.nil? || @profile.size < 3)
 
       Materials[material] # fail early on a typo

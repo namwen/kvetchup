@@ -2,6 +2,8 @@ module Kvetchup
   # species_group links a material to the rows of the span tables in rules/.
   # texture names a generated texture (see Textures); color is still what the
   # working scenes show, so keep it close to the texture's average.
+  # grain: true means the texture's grain runs up the image, and the renderer
+  # turns it to follow each piece's length (for lumber).
   module Materials
     TABLE = {
       pt_southern_pine: { label: "PT Southern Pine", color: [181, 160, 118], species_group: :southern_pine },
@@ -12,7 +14,9 @@ module Kvetchup
       house: { label: "House", color: [222, 220, 214] },
       glass: { label: "Glass", color: [150, 182, 204] },
       door: { label: "Door", color: [92, 84, 76] },
+      redwood: { label: "Redwood lumber (existing)", color: [170, 108, 76], texture: :redwood_grain, grain: true },
       fence: { label: "Redwood fence (existing)", color: [168, 106, 74], texture: :redwood_boards },
+      lattice: { label: "Redwood lattice (existing)", color: [158, 104, 76], texture: :lattice },
       pavers: { label: "Pavers (existing)", color: [120, 116, 114], texture: :pavers },
       grass: { label: "Grass", color: [138, 168, 104] },
       bark: { label: "Bark", color: [101, 78, 58] },

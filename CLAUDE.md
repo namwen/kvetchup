@@ -39,7 +39,9 @@ SketchUp 2027). See README.md for the user-facing workflow.
 - Looks are separate from geometry: a part names a material; the material's
   `texture:` names a generator in `lib/textures/` (plain Ruby, writes PNGs to
   `build/textures/`). Working scenes stay untextured; only Render scenes show
-  textures. `bin/kv sketchup info` dumps the open model's rendering options.
+  textures. Lumber materials set `grain: true`; the renderer turns the
+  texture so the grain follows each piece's longest dimension.
+  `bin/kv sketchup info` dumps the open model's rendering options.
 - `build/` is generated. Never edit it, and don't tell the user to hand-edit a
   generated .skp.
 

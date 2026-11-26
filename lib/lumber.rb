@@ -13,6 +13,8 @@ module Kvetchup
       Stock.new("4x6", 3.5, 5.5, :timber),
       Stock.new("6x6", 5.5, 5.5, :timber),
       Stock.new("5/4x6", 1.0, 5.5, :decking),
+      Stock.new("1x4", 0.75, 3.5, :board),
+      Stock.new("1x6", 0.75, 5.5, :board),
     ].map { |s| [s.name, s] }.to_h.freeze
 
     # Lengths a typical yard stocks, in inches. Used to suggest what to buy.

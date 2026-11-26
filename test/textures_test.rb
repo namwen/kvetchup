@@ -1,6 +1,8 @@
 require_relative "test_helper"
 require "tmpdir"
 
+Kvetchup.use :backyard
+
 class TexturesTest < Minitest::Test
   include KvetchupTest
 
@@ -10,6 +12,19 @@ class TexturesTest < Minitest::Test
 
       assert_includes Textures.names, info[:texture], "material #{key}"
     end
+  end
+
+  def test_grain_materials_have_a_texture
+    Materials::TABLE.each do |key, info|
+      assert info[:texture], "material #{key} sets grain: but has no texture" if info[:grain]
+    end
+  end
+
+  def test_fence_lumber_uses_plain_grain_and_boards_use_board_texture
+    parts = Backyard::Site.new.parts
+    lumber, other = parts.select { |p| p.tag == Tags::FENCE }.partition(&:lumber?)
+    assert lumber.all? { |p| p.material == :redwood }
+    assert other.all? { |p| %i[fence lattice].include?(p.material) }
   end
 
   def test_maps_are_png_files_of_the_tile_size

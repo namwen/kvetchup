@@ -19,6 +19,8 @@ module Kvetchup
     lib/textures/image.rb
     lib/textures/pavers.rb
     lib/textures/redwood_boards.rb
+    lib/textures/lattice.rb
+    lib/textures/redwood_grain.rb
     lib/textures.rb
     lib/materials.rb
     lib/lumber.rb

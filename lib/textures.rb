@@ -9,6 +9,8 @@ module Kvetchup
     GENERATORS = {
       pavers: "Pavers",
       redwood_boards: "RedwoodBoards",
+      lattice: "Lattice",
+      redwood_grain: "RedwoodGrain",
     }.freeze
     SHARED_SOURCE = File.join(__dir__, "textures", "image.rb")
 

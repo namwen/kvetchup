@@ -53,6 +53,47 @@ class BackyardTest < Minitest::Test
     assert_in_delta 129.inch, house.size[2], 1e-9
   end
 
+  def fence_parts
+    @fence_parts ||= begin
+      fence = Backyard::Fence.new(points: Backyard::FENCE_POINTS, gates: Backyard::GATE_RUNS,
+                                  lattice_runs: Backyard::LATTICE_RUNS)
+      fence.each_part(Transform::IDENTITY).map { |part, transform| [part, transform] }
+    end
+  end
+
+  def top_of(part, transform)
+    part.corners.map { |c| transform.apply(c).z }.max
+  end
+
+  def test_lattice_only_on_the_south_fence
+    lattice = fence_parts.select { |p, _| p.name == "Lattice" }
+    refute_empty lattice
+    south_a, south_b = Backyard::FENCE_POINTS[2], Backyard::FENCE_POINTS[3]
+    lattice.each do |part, transform|
+      mid = transform.apply(Vec3.new(part.size[0] / 2, 0, 0))
+      # Every lattice panel sits on the line between the south fence's ends.
+      cross = (south_b[0] - south_a[0]) * (mid.y - south_a[1]) - (south_b[1] - south_a[1]) * (mid.x - south_a[0])
+      assert_in_delta 0, cross / Math.hypot(south_b[0] - south_a[0], south_b[1] - south_a[1]), 1.0
+    end
+  end
+
+  def test_fence_heights
+    caps = fence_parts.select { |p, _| p.name == "Fence cap" }.map { |p, t| top_of(p, t) }.uniq.sort
+    assert_equal [Backyard::FENCE_HEIGHT, Backyard::FENCE_HEIGHT + Backyard::LATTICE_HEIGHT], caps
+  end
+
+  def test_every_bay_has_a_kickboard
+    kicks = fence_parts.count { |p, _| p.name == "Kickboard" }
+    bays = fence_parts.count { |p, _| %w[Fence\ boards Gate].include?(p.name) }
+    assert_equal bays, kicks
+    assert fence_parts.select { |p, _| p.name == "Kickboard" }.all? { |p, _| p.stock.name == "1x6" }
+  end
+
+  def test_posts_reach_the_cap_above_them
+    posts = fence_parts.select { |p, _| p.name == "Fence post" }.map { |p, t| top_of(p, t) }.uniq.sort
+    assert_equal [Backyard::FENCE_HEIGHT - 1.5, Backyard::FENCE_HEIGHT + Backyard::LATTICE_HEIGHT - 1.5], posts
+  end
+
   def test_tree_canopy_clears_the_fence
     assert_operator Backyard::TREE[:canopy_bottom], :>, Backyard::FENCE_HEIGHT
   end

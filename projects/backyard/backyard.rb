@@ -24,7 +24,8 @@ module Backyard
   GARAGE_HEIGHT = 99.inch       # MEASURED
   MAIN_HEIGHT = 129.inch        # MEASURED at the primary bedroom; ASSUMED for the rest of the house
   WING_HEIGHT = 18.ft           # ASSUMED, two stories
-  FENCE_HEIGHT = 6.ft           # MEASURED
+  FENCE_HEIGHT = 6.ft           # MEASURED; ASSUMED to be to the top of the 2x4 cap
+  LATTICE_HEIGHT = 1.ft         # MEASURED, lattice topper incl. its 2x4 cap (cap ASSUMED from photo)
 
   # Along the house line (x = 0), from the west fence going east:
   GATE = 4.ft                   # MEASURED (approx.), garage corner to west fence
@@ -51,6 +52,7 @@ module Backyard
     [0, WING_EAST],                   # short fence back to the wing
   ].freeze
   GATE_RUNS = [0].freeze
+  LATTICE_RUNS = [2].freeze           # MEASURED: lattice topper on the south fence only
 
   YARD_OUTLINE = [
     [0, 0], [WEST_FENCE, 0], [EAST_FENCE, EAST_FENCE_Y], [0, EAST_FENCE_Y],
@@ -172,10 +174,23 @@ module Backyard
   end
 
   # One straight run of fence (or a gate) along local x, centered on y = 0.
-  # It has a post at its start; the next run, or Fence, supplies the end post.
+  # The yard is on its +y side (FENCE_POINTS run counterclockwise around the
+  # yard). It has a post at its start; the next run, or Fence, supplies the
+  # end post.
+  #
+  # From the ground up: a 1x6 kickboard on the yard face, vertical boards,
+  # and a 2x4 cap laid flat. With a lattice topper, the lattice sits on that
+  # cap between the posts, the posts run up through it, and a second flat 2x4
+  # caps the lot.
   class FenceRun < Assembly
     params length: 8.ft, height: FENCE_HEIGHT, post: "4x4", max_post_spacing: 8.ft, gate: false,
-           board_thickness: 0.75.inch, ground_gap: 2.inch
+           board_thickness: 0.75.inch, ground_gap: 2.inch, cap: "2x4", kickboard: "1x6",
+           lattice: 0, start_post_top: nil
+
+    # Height of the posts' tops: just under the top cap.
+    def self.post_top(height:, lattice:, cap: "2x4")
+      height + lattice - Lumber[cap].thickness
+    end
 
     def label
       "#{gate ? 'Gate' : 'Fence run'} #{Units.ft_in(length)}"
@@ -184,35 +199,59 @@ module Backyard
     def build
       pst = Lumber[post]
       half = pst.thickness / 2
+      cap_stock = Lumber[cap]
+      kick = Lumber[kickboard]
+      rail = height - cap_stock.thickness           # top of the boards
+      top = self.class.post_top(height: height, lattice: lattice, cap: cap)
       spans = gate ? 1 : [(length.to_f / max_post_spacing.to_f).ceil, 1].max
+
       spans.times do |i|
         x = i * length / spans
-        add Lumber.board(pst, height, axis: :z, name: "Fence post", material: :fence, tag: Tags::FENCE, existing: true),
+        bay = (i + 1) * length / spans - x - pst.thickness
+        post_height = i.zero? && start_post_top ? [start_post_top, top].max : top
+        add Lumber.board(pst, post_height, axis: :z, name: "Fence post", material: :redwood, tag: Tags::FENCE, existing: true),
             at: [x - half, -half, 0]
-        panel = (i + 1) * length / spans - x - pst.thickness
-        add Parts.block(name: gate ? "Gate" : "Fence panel", size: [panel, board_thickness, height - ground_gap],
+        add Parts.block(name: gate ? "Gate" : "Fence boards", size: [bay, board_thickness, rail - ground_gap],
                         material: :fence, tag: Tags::FENCE, existing: true),
             at: [x + half, -board_thickness / 2, ground_gap]
+        add Lumber.board(kick, bay, name: "Kickboard", material: :redwood, tag: Tags::FENCE, existing: true),
+            at: [x + half, board_thickness / 2, 0]
+        next unless lattice.positive?
+
+        add Lumber.board(cap_stock, bay, edge_up: false, name: "Fence rail", material: :redwood, tag: Tags::FENCE, existing: true),
+            at: [x + half, -cap_stock.width / 2, rail]
+        add Parts.sheet(name: "Lattice", width: bay, height: top - height, material: :lattice, tag: Tags::FENCE,
+                        existing: true),
+            at: [x + half, 0, height]
       end
+      # The top cap runs the full length and over the posts at each end.
+      add Lumber.board(cap_stock, length + pst.thickness, edge_up: false, name: "Fence cap", material: :redwood,
+                                                         tag: Tags::FENCE, existing: true),
+          at: [-half, -cap_stock.width / 2, top]
       anchor :start, [0, 0, 0]
       anchor :end, [length, 0, 0]
     end
   end
 
-  # A fence along a path of [x, y] points; gates lists which runs are gates.
+  # A fence along a path of [x, y] points; gates lists which runs are gates
+  # and lattice_runs which carry the lattice topper.
   class Fence < Assembly
-    params points: [], gates: [], height: FENCE_HEIGHT, post: "4x4"
+    params points: [], gates: [], lattice_runs: [], lattice: LATTICE_HEIGHT, height: FENCE_HEIGHT, post: "4x4"
 
     def build
+      previous_top = nil
       points.each_cons(2).with_index do |(a, b), i|
         dx = b[0] - a[0]
         dy = b[1] - a[1]
-        run = FenceRun.new(length: Math.hypot(dx, dy), height: height, post: post, gate: gates.include?(i))
+        topper = lattice_runs.include?(i) ? lattice : 0
+        run = FenceRun.new(length: Math.hypot(dx, dy), height: height, post: post, gate: gates.include?(i),
+                           lattice: topper, start_post_top: previous_top)
         add run, at: [a[0], a[1], 0], rotate: Math.atan2(dy, dx) * 180 / Math::PI
+        previous_top = FenceRun.post_top(height: height, lattice: topper)
       end
       pst = Lumber[post]
       last = points.last
-      add Lumber.board(pst, height, axis: :z, name: "Fence post", material: :fence, tag: Tags::FENCE, existing: true),
+      add Lumber.board(pst, previous_top, axis: :z, name: "Fence post", material: :redwood, tag: Tags::FENCE, existing: true),
           at: [last[0] - pst.thickness / 2, last[1] - pst.width / 2, 0]
     end
   end
@@ -225,7 +264,7 @@ module Backyard
 
     def build
       house = add House.new
-      add Fence.new(points: FENCE_POINTS, gates: GATE_RUNS)
+      add Fence.new(points: FENCE_POINTS, gates: GATE_RUNS, lattice_runs: LATTICE_RUNS)
       add Parts.prism(name: "Yard", points: YARD_OUTLINE, height: 1.inch, material: :grass, tag: Tags::GROUND, existing: true),
           at: [0, 0, -1.inch - LAWN_DROP]
       add Parts.prism(name: "Patio", points: PATIO_OUTLINE, height: PATIO_THICKNESS, material: :pavers,

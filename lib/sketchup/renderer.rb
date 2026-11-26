@@ -96,6 +96,7 @@ module Kvetchup
           defn = model.definitions.add(item.label)
           if item.is_a?(Part)
             draw(defn.entities, item)
+            orient_grain(model, defn.entities, item) if Materials[item.material][:grain]
             if item.lumber?
               defn.set_attribute("kvetchup", "stock", item.stock.name)
               defn.set_attribute("kvetchup", "cut_length", item.cut_length)
@@ -110,6 +111,9 @@ module Kvetchup
 
       def draw(entities, part)
         x, y, z = part.size
+        # Both sides of a sheet show the instance's material.
+        return entities.add_face([0, 0, 0], [x, 0, 0], [x, 0, z], [0, 0, z]) if part.shape == :sheet
+
         face =
           case part.shape
           when :box then entities.add_face([0, 0, 0], [x, 0, 0], [x, y, 0], [0, y, 0])
@@ -119,6 +123,26 @@ module Kvetchup
           end
         face.reverse! if face.normal.z.negative?
         face.pushpull(z)
+      end
+
+      # Paint each long face with the part's material, its texture turned so
+      # the grain (up the image) runs along the part's longest dimension.
+      # End faces keep the default mapping.
+      def orient_grain(model, entities, part)
+        mat = material(model, part.material)
+        width, height = Textures.generator(Materials[part.material][:texture])::SIZE
+        long = Geom::Vector3d.new(*[0, 1, 2].map { |i| i == part.size.each_with_index.max[1] ? 1 : 0 })
+        entities.grep(Sketchup::Face).each do |face|
+          next if face.normal.parallel?(long)
+
+          across = face.normal.cross(long)
+          origin = face.vertices.first.position
+          face.position_material(mat, [
+            origin, Geom::Point3d.new(0, 0, 0),
+            origin.offset(across, width), Geom::Point3d.new(1, 0, 0),
+            origin.offset(long, height), Geom::Point3d.new(0, 1, 0),
+          ], true)
+        end
       end
 
       def material(model, key)
