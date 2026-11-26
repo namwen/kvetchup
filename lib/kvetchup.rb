@@ -13,6 +13,7 @@ module Kvetchup
 
   CORE_FILES = %w[
     lib/core/units.rb
+    lib/core/env.rb
     lib/core/geometry.rb
     lib/core/tags.rb
     lib/materials.rb
@@ -21,6 +22,7 @@ module Kvetchup
     lib/core/assembly.rb
     lib/core/design.rb
     lib/parts/footing.rb
+    lib/parts/block.rb
     rules/span_tables.rb
     lib/reports/cut_list.rb
     lib/reports/checks.rb
@@ -61,10 +63,15 @@ module Kvetchup
 
     # Called by a design file to declare what it builds. The block gets an empty
     # Composition to place things into, or can just return a single assembly.
-    def design(name = nil, &block)
+    # north: the direction of true north in the design's coordinates, e.g.
+    # [-1, 0]; it orients the sun and adds midday shadow scenes.
+    # iso_from: the direction the Iso scenes look from, e.g. [1, -1, 0.9].
+    # location: where the site is, for sun angles: { city:, country:,
+    # latitude:, longitude:, tz_offset: } (degrees, hours from UTC, standard time).
+    def design(name = nil, north: nil, iso_from: nil, location: nil, &block)
       raise ArgumentError, "design needs a block" unless block
 
-      @pending_design = Design.new(name, block)
+      @pending_design = Design.new(name, block, north: north, iso_from: iso_from, location: location)
     end
 
     def load_design(path)

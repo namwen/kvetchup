@@ -15,7 +15,7 @@ module Kvetchup
 
       def initialize(assembly, kerf: 0.125, stock_lengths: Lumber::STOCK_LENGTHS)
         @title = assembly.label
-        @parts = assembly.parts
+        @parts = assembly.parts.reject(&:existing?)
         @kerf = kerf
         @stock_lengths = stock_lengths.sort
       end

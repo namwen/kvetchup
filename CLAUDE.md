@@ -30,6 +30,12 @@ SketchUp 2027). See README.md for the user-facing workflow.
   from lib/ or rules/ into projects, and projects must not form a cycle.
 - Rule tables cite `SOURCE` and carry `VERIFIED`. Never present unverified
   values as code-compliant. Structural checks are aids, not approval.
+- Existing site elements (house, fence) are parts with `existing: true`. They
+  are drawn but left out of cut lists. The site's coordinate frame and every
+  site measurement, with its source, live in `projects/backyard/backyard.rb`.
+- The repo is public. Anything that could identify the site (location,
+  address, names) goes in the git-ignored `.env`, read through `Env`, with
+  the key added to `.env.example`. Never write it into code, tests or docs.
 - `build/` is generated. Never edit it, and don't tell the user to hand-edit a
   generated .skp.
 

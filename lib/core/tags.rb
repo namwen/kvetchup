@@ -6,5 +6,11 @@ module Kvetchup
     FRAMING = "Framing".freeze
     DECKING = "Decking".freeze
     FURNITURE = "Furniture".freeze
+    # Existing site context
+    HOUSE = "House".freeze
+    FENCE = "Fence".freeze
+    GROUND = "Ground".freeze
+    PATIO = "Patio".freeze
+    TREES = "Trees".freeze
   end
 end

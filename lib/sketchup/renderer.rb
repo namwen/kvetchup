@@ -9,7 +9,7 @@ require "fileutils"
 module Kvetchup
   module SketchUpRenderer
     CYLINDER_SEGMENTS = 24
-    IMAGE_SIZE = { width: 1600, height: 1000 }.freeze
+    IMAGE_WIDTH = 1600
 
     class << self
       def build(design, model)
@@ -21,7 +21,9 @@ module Kvetchup
         top.each { |placement| place(model, model.entities, placement) }
         model.set_attribute("kvetchup", "design", design.relative_path)
         model.set_attribute("kvetchup", "built_at", Time.now.to_s)
-        Scenes.create(model)
+        set_north(model, design.north)
+        set_location(model, design.location)
+        Scenes.create(model, design)
         model.commit_operation
       rescue StandardError
         model.abort_operation
@@ -34,10 +36,13 @@ module Kvetchup
         FileUtils.mkdir_p(dir)
         Dir.glob(File.join(dir, "*.png")).each { |f| File.delete(f) }
         view = model.active_view
+        # Match the window's shape: scenes are zoomed to fit the window, so an
+        # image with a different aspect ratio would crop them.
+        size = { width: IMAGE_WIDTH, height: (IMAGE_WIDTH * view.vpheight.to_f / view.vpwidth).round }
         paths = model.pages.to_a.each_with_index.map do |page, i|
           Scenes.show(model, page)
           path = File.join(dir, format("%02d-%s.png", i + 1, page.name.downcase.gsub(/[^a-z0-9]+/, "-")))
-          view.write_image(IMAGE_SIZE.merge(filename: path, antialias: true, transparent: false))
+          view.write_image(size.merge(filename: path, antialias: true, transparent: false))
           path
         end
         Scenes.show(model, model.pages[0]) if model.pages.size.positive?
@@ -52,6 +57,25 @@ module Kvetchup
         model.definitions.purge_unused
         model.materials.purge_unused
         model.layers.purge_unused
+      end
+
+      # Geo-location for the sun. Without it SketchUp uses its default (Boulder, CO).
+      def set_location(model, location)
+        return unless location
+
+        info = model.shadow_info
+        info["City"] = location[:city]
+        info["Country"] = location[:country]
+        info["Latitude"] = location[:latitude]
+        info["Longitude"] = location[:longitude]
+        info["TZOffset"] = location[:tz_offset]
+      end
+
+      # SketchUp's NorthAngle is measured clockwise from the green (+y) axis.
+      def set_north(model, north)
+        return unless north
+
+        model.shadow_info["NorthAngle"] = (Math.atan2(north[0], north[1]) * 180 / Math::PI) % 360
       end
 
       def place(model, entities, placement)
@@ -87,6 +111,7 @@ module Kvetchup
           case part.shape
           when :box then entities.add_face([0, 0, 0], [x, 0, 0], [x, y, 0], [0, y, 0])
           when :cylinder then entities.add_face(entities.add_circle([0, 0, 0], [0, 0, 1], x / 2, CYLINDER_SEGMENTS))
+          when :prism then entities.add_face(part.profile.map { |px, py| [px, py, 0] })
           else raise ArgumentError, "Can't draw shape #{part.shape.inspect}"
           end
         face.reverse! if face.normal.z.negative?

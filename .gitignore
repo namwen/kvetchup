@@ -4,3 +4,6 @@ build/
 *.skb
 *~.skp
 *.layout~
+
+# Private settings (site location etc.); see .env.example
+.env

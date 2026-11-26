@@ -31,6 +31,10 @@ build/        Generated output (not in git)
 
 2. Restart SketchUp. You'll find the commands under **Extensions › Kvetchup**.
 
+3. Optional: `cp .env.example .env` and fill in the site's location so the
+   shadow scenes use the right sun. `.env` is git-ignored; keep anything that
+   could identify the site there, not in code.
+
 ## Everyday use
 
 In SketchUp:

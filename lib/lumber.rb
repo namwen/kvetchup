@@ -27,7 +27,7 @@ module Kvetchup
     # A board whose length runs along `axis`, with its min corner at the local
     # origin. edge_up: true stands it on edge (joists); false lays it flat (decking).
     # Posts use axis: :z. rip: narrows the board's width (a ripped last deck board).
-    def self.board(stock, length, name:, material:, tag:, axis: :x, edge_up: true, rip: nil, role: nil)
+    def self.board(stock, length, name:, material:, tag:, axis: :x, edge_up: true, rip: nil, role: nil, existing: false)
       s = self[stock]
       t = s.thickness
       w = rip || s.width
@@ -38,7 +38,8 @@ module Kvetchup
         when :z then [t, w, length]
         else raise ArgumentError, "axis must be :x, :y or :z"
         end
-      Part.new(name: name, size: size, material: material, tag: tag, stock: s, cut_length: length, role: role)
+      Part.new(name: name, size: size, material: material, tag: tag, stock: s, cut_length: length, role: role,
+               existing: existing)
     end
   end
 end

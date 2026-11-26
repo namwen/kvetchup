@@ -3,10 +3,14 @@ module Kvetchup
   # Building is lazy, so listing designs is cheap.
   class Design
     attr_accessor :path
+    attr_reader :north, :iso_from, :location
 
-    def initialize(name, block)
+    def initialize(name, block, north: nil, iso_from: nil, location: nil)
       @name = name
       @block = block
+      @north = north
+      @iso_from = iso_from
+      @location = location
     end
 
     def relative_path
