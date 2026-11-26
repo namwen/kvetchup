@@ -1,5 +1,7 @@
 module Kvetchup
   # species_group links a material to the rows of the span tables in rules/.
+  # texture names a generated texture (see Textures); color is still what the
+  # working scenes show, so keep it close to the texture's average.
   module Materials
     TABLE = {
       pt_southern_pine: { label: "PT Southern Pine", color: [181, 160, 118], species_group: :southern_pine },
@@ -10,7 +12,8 @@ module Kvetchup
       house: { label: "House", color: [222, 220, 214] },
       glass: { label: "Glass", color: [150, 182, 204] },
       door: { label: "Door", color: [92, 84, 76] },
-      fence: { label: "Fence (existing)", color: [150, 128, 100] },
+      fence: { label: "Redwood fence (existing)", color: [168, 106, 74], texture: :redwood_boards },
+      pavers: { label: "Pavers (existing)", color: [120, 116, 114], texture: :pavers },
       grass: { label: "Grass", color: [138, 168, 104] },
       bark: { label: "Bark", color: [101, 78, 58] },
       foliage: { label: "Foliage", color: [86, 122, 70] },
@@ -22,6 +25,10 @@ module Kvetchup
 
     def self.label(key)
       self[key][:label]
+    end
+
+    def self.texture(key)
+      self[key][:texture]
     end
 
     def self.species_group(key)

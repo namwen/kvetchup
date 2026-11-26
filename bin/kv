@@ -17,6 +17,7 @@ module Kvetchup
         sketchup DESIGN           Build DESIGN in the running SketchUp and export scene images
                  [--no-images]
         sketchup ping             Check that SketchUp and the plugin are listening
+        sketchup info             Show the open model's display settings and styles
         install-plugin [YEAR]     Install the loader into SketchUp's Plugins folder
                                   (default: newest SketchUp in /Applications)
         test                      Run the test suite
@@ -70,8 +71,8 @@ module Kvetchup
         images = !args.delete("--no-images")
         target = args.first || usage!
         request, timeout =
-          if target == "ping"
-            [{ action: "ping" }, 10]
+          if %w[ping info].include?(target)
+            [{ action: target }, 10]
           else
             [{ action: "build", design: Kvetchup.resolve_design_path(target), images: images }, 300]
           end

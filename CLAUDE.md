@@ -36,6 +36,10 @@ SketchUp 2027). See README.md for the user-facing workflow.
 - The repo is public. Anything that could identify the site (location,
   address, names) goes in the git-ignored `.env`, read through `Env`, with
   the key added to `.env.example`. Never write it into code, tests or docs.
+- Looks are separate from geometry: a part names a material; the material's
+  `texture:` names a generator in `lib/textures/` (plain Ruby, writes PNGs to
+  `build/textures/`). Working scenes stay untextured; only Render scenes show
+  textures. `bin/kv sketchup info` dumps the open model's rendering options.
 - `build/` is generated. Never edit it, and don't tell the user to hand-edit a
   generated .skp.
 

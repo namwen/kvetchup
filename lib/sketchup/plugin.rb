@@ -167,12 +167,29 @@ module Kvetchup
         case request["action"]
         when "ping"
           { "ok" => true, "sketchup" => Sketchup.version, "ruby" => RUBY_VERSION, "root" => ROOT }
+        when "info"
+          info
         when "build"
           build(request.fetch("design"), images: request.fetch("images", true), interactive: false) ||
             { "ok" => false, "error" => "Build cancelled" }
         else
           { "ok" => false, "error" => "Unknown action #{request['action'].inspect}" }
         end
+      end
+
+      # Read-only facts about the open model, for debugging display settings.
+      def info
+        model = Sketchup.active_model
+        options = {}
+        model.rendering_options.each_pair { |key, value| options[key] = value.is_a?(Sketchup::Color) ? value.to_a : value }
+        {
+          "ok" => true,
+          "sketchup" => Sketchup.version,
+          "rendering_options" => options,
+          "styles" => model.styles.map(&:name),
+          "selected_style" => model.styles.selected_style&.name,
+          "pages" => model.pages.map { |page| { "name" => page.name, "style" => page.style&.name } },
+        }
       end
 
       def safely(interactive: true)

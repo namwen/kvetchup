@@ -75,7 +75,7 @@ module Backyard
   PATIO_WEST = 6.inch                       # MEASURED, off the west fence
   PATIO_EAST = WING_WEST - 18.inch          # MEASURED, 18" off the wing
   PATIO_DEPTH = 13.ft                       # MEASURED along its east edge
-  PATIO_THICKNESS = 4.inch                  # ASSUMED
+  PATIO_THICKNESS = 2.375.inch              # ASSUMED, 60 mm concrete pavers (base not drawn)
   # The southwest corner is cut out in a curve around a tree. Its west edge
   # measured 9' and its south edge 18'-9", so the cutout reaches 4' up the
   # west edge and 2'-3" along the south edge. MEASURED ends; the curve between
@@ -99,8 +99,15 @@ module Backyard
   # site). Trunk position, trunk size and canopy depth are ASSUMED.
   TREE = {
     at: [PATIO_DEPTH - 1.ft - 6.inch, PATIO_WEST + 9.inch],
-    trunk: 8.inch, canopy: 18.ft, canopy_bottom: 8.ft, canopy_depth: 6.ft,
+    trunk: 8.inch, canopy: 13.ft, canopy_bottom: 8.ft, canopy_depth: 6.ft,
   }.freeze
+
+  # Eye-level Render scenes; designs built on the site can pass these on.
+  EYE = 64.inch
+  VIEWS = [
+    { name: "Patio from Yard Door", eye: [1.ft, 3.ft, EYE], target: [30.ft, 22.ft, 0] },
+    { name: "House from Back Fence", eye: [28.ft, 17.ft, EYE], target: [0, 12.ft, 5.ft] },
+  ].freeze
 
   # The lawn sits a touch below the patio so their surfaces don't overlap in
   # the model. ASSUMED; nobody has measured it.
@@ -184,7 +191,7 @@ module Backyard
             at: [x - half, -half, 0]
         panel = (i + 1) * length / spans - x - pst.thickness
         add Parts.block(name: gate ? "Gate" : "Fence panel", size: [panel, board_thickness, height - ground_gap],
-                        material: gate ? :door : :fence, tag: Tags::FENCE, existing: true),
+                        material: :fence, tag: Tags::FENCE, existing: true),
             at: [x + half, -board_thickness / 2, ground_gap]
       end
       anchor :start, [0, 0, 0]
@@ -221,7 +228,7 @@ module Backyard
       add Fence.new(points: FENCE_POINTS, gates: GATE_RUNS)
       add Parts.prism(name: "Yard", points: YARD_OUTLINE, height: 1.inch, material: :grass, tag: Tags::GROUND, existing: true),
           at: [0, 0, -1.inch - LAWN_DROP]
-      add Parts.prism(name: "Patio", points: PATIO_OUTLINE, height: PATIO_THICKNESS, material: :concrete,
+      add Parts.prism(name: "Patio", points: PATIO_OUTLINE, height: PATIO_THICKNESS, material: :pavers,
                       tag: Tags::PATIO, existing: true),
           at: [0, 0, -PATIO_THICKNESS]
       add_tree

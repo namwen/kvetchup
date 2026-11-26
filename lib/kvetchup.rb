@@ -16,6 +16,10 @@ module Kvetchup
     lib/core/env.rb
     lib/core/geometry.rb
     lib/core/tags.rb
+    lib/textures/image.rb
+    lib/textures/pavers.rb
+    lib/textures/redwood_boards.rb
+    lib/textures.rb
     lib/materials.rb
     lib/lumber.rb
     lib/core/part.rb
@@ -68,10 +72,12 @@ module Kvetchup
     # iso_from: the direction the Iso scenes look from, e.g. [1, -1, 0.9].
     # location: where the site is, for sun angles: { city:, country:,
     # latitude:, longitude:, tz_offset: } (degrees, hours from UTC, standard time).
-    def design(name = nil, north: nil, iso_from: nil, location: nil, &block)
+    # views: eye-level Render scenes, each { name:, eye: [x, y, z], target:
+    # [x, y, z] } in the design's coordinates, optionally fov: (degrees).
+    def design(name = nil, north: nil, iso_from: nil, location: nil, views: [], &block)
       raise ArgumentError, "design needs a block" unless block
 
-      @pending_design = Design.new(name, block, north: north, iso_from: iso_from, location: location)
+      @pending_design = Design.new(name, block, north: north, iso_from: iso_from, location: location, views: views)
     end
 
     def load_design(path)

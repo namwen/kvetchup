@@ -38,9 +38,12 @@ module Kvetchup
         view = model.active_view
         # Match the window's shape: scenes are zoomed to fit the window, so an
         # image with a different aspect ratio would crop them.
-        size = { width: IMAGE_WIDTH, height: (IMAGE_WIDTH * view.vpheight.to_f / view.vpwidth).round }
+        window = view.vpwidth.to_f / view.vpheight
         paths = model.pages.to_a.each_with_index.map do |page, i|
           Scenes.show(model, page)
+          # Scenes with a fixed frame (the Render ones) keep it.
+          aspect = page.camera.aspect_ratio.positive? ? page.camera.aspect_ratio : window
+          size = { width: IMAGE_WIDTH, height: (IMAGE_WIDTH / aspect).round }
           path = File.join(dir, format("%02d-%s.png", i + 1, page.name.downcase.gsub(/[^a-z0-9]+/, "-")))
           view.write_image(size.merge(filename: path, antialias: true, transparent: false))
           path
@@ -120,7 +123,29 @@ module Kvetchup
 
       def material(model, key)
         info = Materials[key]
-        model.materials[info[:label]] || model.materials.add(info[:label]).tap { |m| m.color = Sketchup::Color.new(*info[:color]) }
+        existing = model.materials[info[:label]]
+        return existing if existing
+
+        mat = model.materials.add(info[:label])
+        # Setting a color on a textured material would tint the texture, so
+        # textured materials show their texture's average in untextured views.
+        info[:texture] ? apply_texture(mat, info[:texture]) : mat.color = Sketchup::Color.new(*info[:color])
+        mat
+      end
+
+      # Base color image at real-world size, plus roughness and normal maps
+      # (SketchUp 2025+ physically based materials).
+      def apply_texture(mat, name)
+        maps = Textures.maps(name)
+        mat.texture = maps[:color]
+        mat.texture.size = maps[:size]
+        return unless mat.respond_to?(:roughness_texture=)
+
+        mat.roughness_texture = maps[:roughness]
+        mat.roughness_enabled = true
+        mat.normal_texture = maps[:normal]
+        mat.normal_style = Sketchup::Material::NORMAL_STYLE_OPENGL
+        mat.normal_enabled = true
       end
 
       def tag(model, name)

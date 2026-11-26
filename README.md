@@ -83,6 +83,24 @@ the project's `layout/` folder, insert the built `.skp`, and point the
 viewports at those scenes. After a rebuild, use *Update Model Reference* in
 LayOut to refresh the drawings.
 
+## Working scenes and Render scenes
+
+The working scenes (Iso, Plan, Front, Right, Framing, Sun) use the *Kvetchup
+Working* style: flat colors and crisp edges, for checking and drawings. Render
+scenes use *Kvetchup Render*, which adds textures, soft corner shading
+(ambient occlusion), sun and no edge lines. They're framed 3:2 whatever shape
+the window is.
+
+- **Render Iso** comes with every design. A design adds eye-level scenes with
+  `views:`, e.g. `views: Backyard::VIEWS`, or its own
+  `{ name:, eye: [x, y, z], target: [x, y, z] }` entries.
+- **Textures** come from a material's `texture:` in `lib/materials.rb`, which
+  names a generator in `lib/textures/`. Each generator draws a color map plus
+  roughness and relief (normal) maps, which SketchUp uses as a physically
+  based material. The images are generated into `build/textures/` on first use
+  and again whenever the generator's code changes.
+- Style settings live in `STYLE_OPTIONS` in `lib/sketchup/scenes.rb`.
+
 ## Rules are a check, not approval
 
 The span tables in `rules/` record their source and whether anyone has checked

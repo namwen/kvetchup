@@ -3,14 +3,15 @@ module Kvetchup
   # Building is lazy, so listing designs is cheap.
   class Design
     attr_accessor :path
-    attr_reader :north, :iso_from, :location
+    attr_reader :north, :iso_from, :location, :views
 
-    def initialize(name, block, north: nil, iso_from: nil, location: nil)
+    def initialize(name, block, north: nil, iso_from: nil, location: nil, views: [])
       @name = name
       @block = block
       @north = north
       @iso_from = iso_from
       @location = location
+      @views = views.map { |v| check_view(v) }
     end
 
     def relative_path
@@ -40,6 +41,13 @@ module Kvetchup
         result = @block.call(composition)
         composition.placements.empty? && result.is_a?(Assembly) ? result : composition
       end
+    end
+
+    def check_view(view)
+      missing = %i[name eye target] - view.keys
+      raise ArgumentError, "view #{view.inspect} needs #{missing.join(', ')}" unless missing.empty?
+
+      view
     end
 
     # Generated output: the .skp, scene images and reports. Never edit by hand.

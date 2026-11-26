@@ -1,8 +1,29 @@
 # Standard scenes, created on every build with the same names so LayOut
 # viewports that reference them keep working after a rebuild. SketchUp only.
+#
+# Two display styles: the working scenes use flat colors with crisp edges,
+# which read clearly while you change things; the Render scenes turn on
+# textures (and the materials' roughness and relief maps), drop the edge
+# lines and add ambient occlusion and sun.
 
 module Kvetchup
   module Scenes
+    WORKING_STYLE = "Kvetchup Working"
+    RENDER_STYLE = "Kvetchup Render"
+
+    STYLE_OPTIONS = {
+      WORKING_STYLE => {
+        "Texture" => false, "EdgeDisplayMode" => 1, "DrawSilhouettes" => true, "AmbientOcclusion" => false,
+      },
+      RENDER_STYLE => {
+        "Texture" => true, "EdgeDisplayMode" => 0, "DrawSilhouettes" => false,
+        "AmbientOcclusion" => true, "AmbientOcclusionIntensity" => 0.5, "AmbientOcclusionDistance" => 24.0,
+      },
+    }.freeze
+
+    # A late-spring evening: low warm sun, long shadows.
+    RENDER_SUN = [5, 15, 17].freeze
+
     SPECS = [
       { name: "Iso", view: :iso },
       { name: "Plan", view: :top },
@@ -15,6 +36,7 @@ module Kvetchup
       { name: "Sun Jun 21 1pm", view: :top, sun: [6, 21, 13] },
       { name: "Sun Dec 21 noon", view: :top, sun: [12, 21, 12] },
       { name: "Sun Jun 21 6pm", view: :iso, sun: [6, 21, 18] },
+      { name: "Render Iso", view: :iso, style: RENDER_STYLE, sun: RENDER_SUN },
     ].freeze
 
     # Direction from the target to the eye, the camera's up, and perspective.
@@ -27,6 +49,11 @@ module Kvetchup
 
     # Zoom out a little after fitting so edges don't touch the frame.
     MARGIN_ZOOM = 0.9
+    # Field of view for eye-level cameras, degrees.
+    EYE_FOV = 60.0
+    # Render scenes keep this frame (width / height) whatever shape the
+    # window is, so their images come out the same every time.
+    RENDER_ASPECT = 1.5
 
     class << self
       def create(model, design)
@@ -34,20 +61,29 @@ module Kvetchup
         bounds = model.bounds
         return if bounds.empty?
 
+        styles = STYLE_OPTIONS.keys.map { |name| [name, style(model, name)] }.to_h
+        specs = SPECS + design.views.map { |v| { name: "Render #{v[:name]}", eye: v, style: RENDER_STYLE, sun: RENDER_SUN } }
         shadows = model.shadow_info
-        SPECS.each do |spec|
+        specs.each do |spec|
           next if spec[:needs] && model.layers[spec[:needs]].nil?
-          next if spec[:sun] && design.north.nil?
+          next if spec[:sun] && design.north.nil? && !spec[:style]
 
+          model.styles.selected_style = styles.fetch(spec[:style] || WORKING_STYLE)
           hidden = spec[:hide] || []
           model.layers.each { |layer| layer.visible = !hidden.include?(layer.name) }
-          if spec[:sun]
+          sun = spec[:sun] && design.north
+          if sun
             month, day, hour = spec[:sun]
             # SketchUp reads ShadowTime's UTC fields as local time at the model's location.
             shadows["ShadowTime"] = Time.utc(Time.now.year, month, day, hour)
           end
-          shadows["DisplayShadows"] = !spec[:sun].nil?
-          aim(model.active_view, bounds, spec[:view], design)
+          shadows["DisplayShadows"] = !sun.nil?
+          aspect = spec[:style] == RENDER_STYLE ? RENDER_ASPECT : 0.0
+          if spec[:eye]
+            aim_eye(model.active_view, spec[:eye], aspect)
+          else
+            aim(model.active_view, bounds, spec[:view], design, aspect)
+          end
           model.pages.add(spec[:name])
         end
         shadows["DisplayShadows"] = false
@@ -66,15 +102,40 @@ module Kvetchup
 
       private
 
-      def aim(view, bounds, kind, design)
+      # Find or make one of our styles and (re)apply its settings, so editing
+      # STYLE_OPTIONS takes effect on the next build.
+      def style(model, name)
+        styles = model.styles
+        found = styles[name]
+        unless found
+          found = styles.selected_style.duplicate
+          found.name = name
+        end
+        styles.selected_style = found
+        STYLE_OPTIONS.fetch(name).each { |key, value| model.rendering_options[key] = value }
+        styles.update_selected_style
+        found
+      end
+
+      # aspect 0.0 means "follow the window".
+      def aim(view, bounds, kind, design, aspect)
         direction, up, perspective = VIEWS.fetch(kind)
         direction = design.iso_from if kind == :iso && design.iso_from
         offset = Geom::Vector3d.new(*direction)
         offset.length = bounds.diagonal * 2
         eye = bounds.center.offset(offset)
-        view.camera = Sketchup::Camera.new(eye, bounds.center, Geom::Vector3d.new(*up), perspective)
+        camera = Sketchup::Camera.new(eye, bounds.center, Geom::Vector3d.new(*up), perspective)
+        camera.aspect_ratio = aspect
+        view.camera = camera
         view.zoom_extents
         view.zoom(MARGIN_ZOOM)
+      end
+
+      def aim_eye(view, spec, aspect)
+        camera = Sketchup::Camera.new(Geom::Point3d.new(*spec[:eye]), Geom::Point3d.new(*spec[:target]), Z_AXIS, true)
+        camera.aspect_ratio = aspect
+        camera.fov = spec[:fov] || EYE_FOV
+        view.camera = camera
       end
     end
   end
