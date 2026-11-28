@@ -114,6 +114,29 @@ module Backyard
     { name: "House from Back Fence", eye: [28.ft, 17.ft, EYE], target: [0, 12.ft, 5.ft] },
   ].freeze
 
+  # Minimum distance from any fence to new structures (the owner's figure
+  # for the legal setback; confirm with the city before building).
+  SETBACK = 3.ft
+
+  # Shortest distance from a point [x, y] to the fence line, in inches.
+  def self.distance_to_fence(point)
+    px, py = point
+    FENCE_POINTS.each_cons(2).map do |(ax, ay), (bx, by)|
+      dx = bx - ax
+      dy = by - ay
+      t = (((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy).to_f).clamp(0.0, 1.0)
+      Math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+    end.min
+  end
+
+  # The largest x (furthest south) an edge running east-west from y_from to
+  # y_to can sit at and stay setback from the slanted south fence.
+  def self.south_edge_for_setback(y_from, y_to, setback = SETBACK)
+    (ax, ay), (bx, by) = FENCE_POINTS[2], FENCE_POINTS[3]
+    cos = (by - ay).abs / Math.hypot(bx - ax, by - ay)
+    [y_from, y_to].map { |y| ax + (bx - ax) * (y - ay) / (by - ay) - setback / cos }.min
+  end
+
   # The lawn sits a touch below the patio so their surfaces don't overlap in
   # the model. ASSUMED; nobody has measured it.
   LAWN_DROP = 0.5.inch

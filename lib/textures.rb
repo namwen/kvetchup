@@ -11,6 +11,7 @@ module Kvetchup
       redwood_boards: "RedwoodBoards",
       lattice: "Lattice",
       redwood_grain: "RedwoodGrain",
+      redwood_sanded: "RedwoodSanded",
     }.freeze
     SHARED_SOURCE = File.join(__dir__, "textures", "image.rb")
 

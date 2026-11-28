@@ -42,6 +42,11 @@ SketchUp 2027). See README.md for the user-facing workflow.
   textures. Lumber materials set `grain: true`; the renderer turns the
   texture so the grain follows each piece's longest dimension.
   `bin/kv sketchup info` dumps the open model's rendering options.
+- Connectors (hangers, post bases) come from `lib/hardware.rb`: catalog
+  dimensions and fasteners with a source URL per entry, placed as
+  placeholder blocks with role `:hardware` (counted in the cut list's
+  HARDWARE section). Take model numbers and sizes from the maker's page,
+  never from memory.
 - Third-party models live in git-ignored `assets/models/` (never commit
   them). `Parts.model` places one; Site code must skip it when the file is
   missing (`Parts.model_available?`). `bin/kv sketchup inspect FILE [OBJECT]`

@@ -18,6 +18,7 @@ module Kvetchup
                  [--no-images]
         sketchup ping             Check that SketchUp and the plugin are listening
         sketchup info             Show the open model's display settings and styles
+        sketchup probe NAME...    Where the open model's NAME parts sit (world bounds, plates)
         sketchup inspect FILE [OBJECT]
                                   List the objects inside a .skp (name, size, faces,
                                   thumbnails), or what's inside one of them
@@ -76,6 +77,8 @@ module Kvetchup
         request, timeout =
           if %w[ping info].include?(target)
             [{ action: target }, 10]
+          elsif target == "probe"
+            [{ action: "probe", names: args.drop(1) }, 60]
           elsif target == "inspect"
             [{ action: "inspect", path: File.expand_path(args.fetch(1) { usage! }), object: args[2] }, 120]
           else

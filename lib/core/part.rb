@@ -34,7 +34,7 @@ module Kvetchup
       dims = shape == :sheet ? [@size[0], @size[2]] : @size
       raise ArgumentError, "#{name}: every dimension must be positive (got #{@size.inspect})" unless dims.all?(&:positive?)
       raise ArgumentError, "#{name}: a sheet has no thickness (size [x, 0, z])" if shape == :sheet && !@size[1].zero?
-      raise ArgumentError, "#{name}: a model needs source: { file:, object: }" if shape == :model && !(source && source[:file] && source[:object])
+      raise ArgumentError, "#{name}: a model needs source: { file: }" if shape == :model && !(source && source[:file])
       raise ArgumentError, "#{name}: a prism needs a profile of 3+ points" if shape == :prism && (@profile.nil? || @profile.size < 3)
 
       Materials[material] # fail early on a typo

@@ -40,7 +40,7 @@ build/        Generated output (not in git)
 In SketchUp:
 
 - **Build Design…** picks a file from `projects/*/designs/` and builds it.
-- **Rebuild** rebuilds it after you (or Claude) edit the scripts.
+- **Rebuild** rebuilds the design in the front window after you (or Claude) edit the scripts. With several designs open, switch windows to choose which one rebuilds.
 - **Auto-Rebuild When Files Change** rebuilds on every save.
 
 Each build saves `build/<project>/<design>/<design>.skp`, along with

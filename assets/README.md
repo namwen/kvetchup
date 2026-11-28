@@ -17,3 +17,12 @@ Models used now:
 | File | Object | Used for | Source |
 | --- | --- | --- | --- |
 | `magnolia-trees.skp` | `Group#117` | Backyard tree, Render scenes | 3D Warehouse "Magnolia Trees" |
+| `simpson-lus26.skp` | whole file | LUS26Z joist hangers (same shape) | Simpson Strong-Tie drawings |
+| `simpson-luc26z.skp` | whole file | LUC26Z concealed-flange hangers | Simpson Strong-Tie drawings |
+| `simpson-aba44z.skp` | whole file | Stand-in for ABA24-2Z beam bases (looks only; the report still lists ABA24-2Z) | Simpson Strong-Tie drawings |
+
+Connector models are oriented by `faces:` in `lib/hardware.rb`. To work one
+out, run `bin/kv sketchup inspect FILE` and look at `plates`: a hanger's
+nailing flanges are the plate at one end of the file, and the joist runs away
+from it. After a build, `bin/kv sketchup probe NAME` reports where each placed
+part ended up.

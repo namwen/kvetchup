@@ -35,8 +35,13 @@ module Kvetchup
       end
 
       # Non-lumber parts: [name, material, qty, volume of one in cubic inches]
+      # Connectors, by model: [model, qty].
+      def hardware
+        @parts.select { |p| p.role == :hardware }.group_by(&:name).map { |name, ps| [name, ps.size] }.sort
+      end
+
       def other_items
-        @parts.reject(&:lumber?).group_by(&:name).map do |name, ps|
+        @parts.reject { |p| p.lumber? || p.role == :hardware }.group_by(&:name).map do |name, ps|
           [name, ps.first.material, ps.size, ps.first.volume]
         end
       end
@@ -59,6 +64,15 @@ module Kvetchup
           out << "  #{stock} #{Materials.label(material)}: #{boards.empty? ? '—' : boards}"
           info[:oversize].each do |len|
             out << "    ! #{Units.ft_in(len)} is longer than any stock length: splice or special order"
+          end
+        end
+
+        unless hardware.empty?
+          out << "" << "HARDWARE"
+          hardware.each do |model, qty|
+            info = Hardware[model]
+            out << format("  %3d × %-10s %s", qty, model, info[:description])
+            out << "                 fasteners: #{info[:fasteners]}"
           end
         end
 

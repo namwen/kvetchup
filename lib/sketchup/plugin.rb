@@ -72,9 +72,10 @@ module Kvetchup
         build(path) if path
       end
 
-      # Rebuild whatever was built last, or the design the open model came from.
+      # Rebuild the design the front window came from, or else whatever was
+      # built last.
       def rebuild(images: false, interactive: true)
-        path = @last_design || current_model_design
+        path = current_model_design || @last_design
         return path ? build(path, images: images, interactive: interactive) : (interactive ? pick_and_build : nil)
       end
 
@@ -106,7 +107,7 @@ module Kvetchup
       end
 
       def open_build_folder
-        path = @last_design || current_model_design
+        path = current_model_design || @last_design
         dir = path ? Kvetchup.load_design(path).build_dir : File.join(ROOT, "build")
         FileUtils.mkdir_p(dir)
         UI.openURL("file://#{dir}")
@@ -169,6 +170,8 @@ module Kvetchup
           { "ok" => true, "sketchup" => Sketchup.version, "ruby" => RUBY_VERSION, "root" => ROOT }
         when "info"
           info
+        when "probe"
+          probe(request.fetch("names"))
         when "inspect"
           inspect_file(request.fetch("path"), request["object"])
         when "build"
@@ -228,12 +231,81 @@ module Kvetchup
             "min" => b.min.to_a.map { |v| v.to_f.round(1) },
             "faces" => count_faces(inst.definition) }
         end
+        fb = defn.bounds
+        defn.refresh_thumbnail
+        defn.save_thumbnail(File.join(thumbs, "00-whole-file.png"))
         result = { "ok" => true, "file" => defn.name, "faces" => count_faces(defn), "objects" => items,
-                   "loose_faces" => defn.entities.grep(Sketchup::Face).size }
+                   "loose_faces" => defn.entities.grep(Sketchup::Face).size,
+                   "size" => [fb.width, fb.height, fb.depth].map { |v| v.to_f.round(2) },
+                   "min" => fb.min.to_a.map { |v| v.to_f.round(2) },
+                   "plates" => plates(defn) }
         model.definitions.remove(defn)
         model.definitions.purge_unused
         model.materials.purge_unused
         result
+      end
+
+      # Where a part's flat plates are: for each axis direction, the total face
+      # area pointing that way and the area-weighted position along that axis
+      # (whole-file coordinates). Tells which way a hanger or base opens.
+      def plates(defn)
+        totals = Hash.new { |h, k| h[k] = [0.0, 0.0] }
+        collect_faces(defn.entities, Geom::Transformation.new) do |face, tr|
+          n = face.normal.transform(tr).normalize
+          axis = [[:x, n.x], [:y, n.y], [:z, n.z]].max_by { |_, v| v.abs }
+          next if axis[1].abs < 0.9
+
+          key = "#{axis[1].positive? ? '+' : '-'}#{axis[0]}"
+          c = face.bounds.center.transform(tr)
+          area = face.area(tr)
+          totals[key][0] += area
+          totals[key][1] += area * c.to_a[%i[x y z].index(axis[0])]
+        end
+        totals.map { |k, (a, m)| [k, { "area" => a.round(2), "at" => (m / a).round(2) }] }.sort.to_h
+      end
+
+      def collect_faces(entities, tr, &block)
+        entities.each do |e|
+          if e.is_a?(Sketchup::Face) then yield e, tr
+          elsif e.respond_to?(:definition) then collect_faces(e.definition.entities, tr * e.transformation, &block)
+          end
+        end
+      end
+
+      # Read-only: where instances of the named definitions sit in the open
+      # model (world bounds), and their plates in world coordinates.
+      def probe(names)
+        found = []
+        walk = lambda do |entities, tr|
+          entities.each do |e|
+            next unless e.respond_to?(:definition)
+
+            t = tr * e.transformation
+            if names.include?(e.definition.name)
+              b = Geom::BoundingBox.new
+              8.times { |i| b.add(e.definition.bounds.corner(i).transform(t)) }
+              world = Hash.new { |h, k| h[k] = [0.0, 0.0] }
+              collect_faces(e.definition.entities, t) do |face, ft|
+                n = face.normal.transform(ft).normalize
+                axis = [[:x, n.x], [:y, n.y], [:z, n.z]].max_by { |_, v| v.abs }
+                next if axis[1].abs < 0.9
+
+                key = "#{axis[1].positive? ? '+' : '-'}#{axis[0]}"
+                c = face.bounds.center.transform(ft)
+                a = face.area(ft)
+                world[key][0] += a
+                world[key][1] += a * c.to_a[%i[x y z].index(axis[0])]
+              end
+              found << { "name" => e.definition.name,
+                         "min" => b.min.to_a.map { |v| v.to_f.round(2) }, "max" => b.max.to_a.map { |v| v.to_f.round(2) },
+                         "plates" => world.map { |k, (a, m)| [k, { "area" => a.round(1), "at" => (m / a).round(2) }] }.sort.to_h }
+            else
+              walk.call(e.definition.entities, t)
+            end
+          end
+        end
+        walk.call(Sketchup.active_model.entities, Geom::Transformation.new)
+        { "ok" => true, "found" => found }
       end
 
       def count_faces(defn, seen = {})

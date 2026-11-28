@@ -12,12 +12,13 @@ module Kvetchup
     end
 
     # An object from a third-party model file (see assets/README.md), base
-    # centered on the origin. fit: :stretch scales each axis to fill size
-    # [x, y, z] exactly; :height scales evenly to size's height, keeping the
-    # model's proportions (size's x and y are then only a guide). material
+    # centered on the origin. object: nil uses the whole file. fit: :stretch
+    # scales each axis to fill size [x, y, z] exactly; :height scales evenly
+    # to size's height, keeping the model's proportions; :none keeps the
+    # model's own size (size should then be that size, for bounds). material
     # only colors it in reports; SketchUp keeps the model's own materials.
     def self.model(name:, file:, object:, size:, tag:, fit: :stretch, material: :foliage, existing: false, role: nil)
-      raise ArgumentError, "fit must be :stretch or :height" unless %i[stretch height].include?(fit)
+      raise ArgumentError, "fit must be :stretch, :height or :none" unless %i[stretch height none].include?(fit)
 
       Part.new(name: name, shape: :model, size: size, material: material, tag: tag, existing: existing, role: role,
                source: { file: file, object: object, fit: fit })

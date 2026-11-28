@@ -11,6 +11,7 @@ module Kvetchup
     FENCE = "Fence".freeze
     GROUND = "Ground".freeze
     PATIO = "Patio".freeze
+    HARDWARE = "Hardware".freeze
     TREES = "Trees".freeze
     # Realistic stand-ins shown only in Render scenes; in those scenes they
     # replace the simple tag they're keyed by (see Scenes).

@@ -98,6 +98,22 @@ class BackyardTest < Minitest::Test
     assert_operator Backyard::TREE[:canopy_bottom], :>, Backyard::FENCE_HEIGHT
   end
 
+  def test_distance_to_fence
+    assert_in_delta 3.ft, Backyard.distance_to_fence([10.ft, 3.ft]), 1e-6
+  end
+
+  def test_deck_sits_on_the_setback
+    design = Kvetchup.load_design("backyard/with_deck")
+    result = design.root.check_results.find { |r| r.name == "Setback" }
+    assert_equal :ok, result.status
+    south = Backyard.south_edge_for_setback(3.ft, 15.ft)
+    assert_in_delta 3.ft, Backyard.distance_to_fence([south, 15.ft]), 1e-6
+    # The south fence slants, so at the deck's west end it's further away.
+    (ax, ay), (bx, by) = Backyard::FENCE_POINTS[2], Backyard::FENCE_POINTS[3]
+    to_south = ((bx - ax) * (3.ft - ay) - (by - ay) * (south - ax)).abs / Math.hypot(bx - ax, by - ay)
+    assert_operator to_south, :>, 3.ft
+  end
+
   def test_existing_site_design_takes_its_location_from_env
     design = Kvetchup.load_design("backyard/existing")
     assert_equal Env.site_location, design.location

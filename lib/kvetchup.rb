@@ -21,6 +21,7 @@ module Kvetchup
     lib/textures/redwood_boards.rb
     lib/textures/lattice.rb
     lib/textures/redwood_grain.rb
+    lib/textures/redwood_sanded.rb
     lib/textures.rb
     lib/materials.rb
     lib/lumber.rb
@@ -29,7 +30,9 @@ module Kvetchup
     lib/core/design.rb
     lib/parts/footing.rb
     lib/parts/block.rb
+    lib/hardware.rb
     rules/span_tables.rb
+    rules/low_decks.rb
     lib/reports/cut_list.rb
     lib/reports/checks.rb
   ].freeze

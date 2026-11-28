@@ -135,21 +135,26 @@ module Kvetchup
       def add_model(model, entities, part)
         file, object = part.source.values_at(:file, :object)
         loaded = @model_files[file] ||= model.definitions.load(Parts.model_path(file))
-        source = loaded.entities.find { |e| e.respond_to?(:definition) && e.definition.name == object }
-        raise ArgumentError, "#{file} has no object named #{object.inspect} (see bin/kv sketchup inspect)" unless source
+        if object
+          source = loaded.entities.find { |e| e.respond_to?(:definition) && e.definition.name == object }
+          raise ArgumentError, "#{file} has no object named #{object.inspect} (see bin/kv sketchup inspect)" unless source
 
-        b = source.bounds
+          defn, placed, b = source.definition, source.transformation, source.bounds
+        else
+          defn, placed, b = loaded, Geom::Transformation.new, loaded.bounds
+        end
         sx, sy, sz = part.size.zip([b.width, b.height, b.depth]).map { |want, have| want / have.to_f }
         sx = sy = sz if part.source[:fit] == :height
+        sx = sy = sz = 1.0 if part.source[:fit] == :none
         fit = Geom::Transformation.translation([-b.center.x * sx, -b.center.y * sy, -b.min.z * sz]) *
               Geom::Transformation.scaling(sx, sy, sz)
-        entities.add_instance(source.definition, fit * source.transformation)
+        entities.add_instance(defn, fit * placed)
       end
 
       # The loaded files held every object in them; keep only what's placed,
       # so the saved model stays small.
       def drop_model_files(model)
-        @model_files.each_value { |defn| model.definitions.remove(defn) }
+        @model_files.each_value { |defn| model.definitions.remove(defn) if defn.instances.empty? }
         model.definitions.purge_unused
         model.materials.purge_unused
       end
